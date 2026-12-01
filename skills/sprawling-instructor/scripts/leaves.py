@@ -157,11 +157,37 @@ def matches(c, nodes, root, active, limit=5):
                     "shared_nodes": sorted(set(other["nodes"]) & set(current["nodes"]))}
     return {"active": active, "matches": list(found.values())[:limit], "total": len(found)}
 
-def recall(c, nodes, root, active, candidate):
-    result = matches(c, nodes, root, active, limit=10000)
-    if not any(m["id"] == candidate for m in result["matches"]):
-        raise ValueError("Candidate does not match this observed incident")
+def matched_item(c, nodes, root, active, candidate):
+    current = get(c, active)
+    matches(c, nodes, root, active, limit=0)
     item = get(c, candidate)
+    if candidate == active or normalized(item["symptom"]) != normalized(current["symptom"]) or not set(item["nodes"]) & set(current["nodes"]):
+        raise ValueError("Candidate does not match this observed incident")
+    return item
+
+def history(c, nodes, root, active, candidate):
+    item = matched_item(c, nodes, root, active, candidate)
+    # References only, not raw evidence. Stale history can inform a new investigation.
+    return {"id": candidate, "status": item["status"],
+            "attempts": item["attempts"][-5:], "total_attempts": len(item["attempts"]),
+            "warning": "Historical attempts, not current proof; inspect relevant evidence only"}
+
+def overlay(c, nodes):
+    # Metadata-only logical overlay. No symptoms, solution text, or raw evidence.
+    leaves, edges = [], []
+    for (payload,) in c.execute("SELECT payload FROM issues ORDER BY id"):
+        item = json.loads(payload)
+        leaf = "instructor:issue:" + item["id"]
+        if leaf in nodes:
+            raise ValueError("Issue leaf ID collides with Graphify node ID")
+        leaves.append({"id": leaf, "kind": "instructor_issue", "issue": item["id"],
+                       "status": item["status"], "orphaned": any(n not in nodes for n in item["nodes"])})
+        edges.extend({"source": n, "target": leaf, "relation": "observed_issue"}
+                     for n in item["nodes"] if n in nodes)
+    return {"nodes": leaves, "links": edges}
+
+def recall(c, nodes, root, active, candidate):
+    item = matched_item(c, nodes, root, active, candidate)
     if not valid(item, nodes, root):
         return {"id": candidate, "reuse_candidate": False, "reason": "Unresolved, stale, orphaned or missing evidence; investigate anew"}
     return {"id": candidate, "reuse_candidate": True, "cause": item["cause"],
@@ -187,7 +213,9 @@ def main(argv=None):
     q.add_argument("--solution", required=True); q.add_argument("--verification", required=True)
     q.add_argument("--dependency", action="append", required=True)
     q = sub.add_parser("match"); q.add_argument("--active", required=True)
-    q = sub.add_parser("recall"); q.add_argument("--active", required=True); q.add_argument("--candidate", required=True)
+    for name in ("recall", "history"):
+        q = sub.add_parser(name); q.add_argument("--active", required=True); q.add_argument("--candidate", required=True)
+    sub.add_parser("overlay")
     a = p.parse_args(argv)
     try:
         root = a.root.resolve()
@@ -208,6 +236,10 @@ def main(argv=None):
                 result = resolve(c,nodes,root,a.id,a.cause,a.solution,a.verification,a.dependency)
             elif a.cmd == "match":
                 result = matches(c,nodes,root,a.active)
+            elif a.cmd == "history":
+                result = history(c,nodes,root,a.active,a.candidate)
+            elif a.cmd == "overlay":
+                result = overlay(c,nodes)
             else:
                 result = recall(c,nodes,root,a.active,a.candidate)
         finally:
