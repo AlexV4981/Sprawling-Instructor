@@ -66,5 +66,19 @@ class LeavesTests(unittest.TestCase):
         self.observe("new",["b"],"timeout","obs2")
         self.assertEqual(m.matches(self.c,self.nodes,self.root,"new")["matches"],[])
 
+    def test_overlay_does_not_expose_solutions(self):
+        self.resolved()
+        out = m.overlay(self.c,self.nodes)
+        self.assertEqual(len(out["nodes"]),1)
+        self.assertEqual(len(out["links"]),2)
+        self.assertNotIn("fix",json.dumps(out))
+    def test_history_is_incident_scoped(self):
+        self.observe("old",["a"],"timeout","obs1")
+        m.add_attempt(self.c,self.root,"old","rejected","hyp","result")
+        self.observe("new",["a"],"timeout","obs2")
+        self.assertEqual(m.history(self.c,self.nodes,self.root,"new","old")["total_attempts"],1)
+        self.observe("other",["a"],"different","obs3")
+        with self.assertRaises(ValueError): m.history(self.c,self.nodes,self.root,"other","old")
+
 if __name__ == "__main__":
     unittest.main()
