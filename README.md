@@ -6,6 +6,10 @@ Sprawling Instructor begins exactly where Graphify begins: map the authorized pr
 
 The intent is portable across languages, engines and project domains. Graphify supplies extraction and graph navigation; Instructor adds a separate, persistent knowledge layer and the original evidence-first attempt journal. It is not a reimplementation of Graphify, a model trainer, or a provider quota meter.
 
+## V2 development branch
+
+The causal investigation core is available in this branch alongside the existing Graphify adapter. For new projects, use the V2 journal instead of the legacy budget journal. See [V2 migration](V2-MIGRATION.md) and [CLI examples](skills/sprawling-instructor/references/causal-investigation.md). Python 3.11+ is required for V2. The older budget examples below apply to legacy runs. V2 is not yet cross-domain qualified.
+
 ## Origin
 
 Originated in the [PMX–Blender V4.3 knowledge-driven pipeline](https://github.com/AlexV4981/PMX--Blender/tree/experiment/v4.3-knowledge-driven/skills/sprawling-instructor). Long multi-stage conversions exposed repeated unsuccessful experiments, oversized handoffs and unresolved verification gates. The initial standalone extraction preserved the original budget implementation but did not implement the intended issue-leaf architecture. This revision restores that defining graph-first design with a new portable SQLite sidecar prototype. The original budget.py and test_budget.py remain unchanged (source blobs ee7c9009ad9a7b2c3ca9554114e6cff876acb00c and e4acfa254abf34a96d99f1c5ce734a0cfb6a4711). Historical audit workload is not provider usage telemetry.
